@@ -35,7 +35,7 @@ askPriceKopecks = priceKopecks + 1
 ## Сборка
 
 ```bash
-cd /Users/timuralmetov/IdeaProjects/quotes_service
+cd /Users/timuralmetov/IdeaProjects/invest-app-quotes-service
 ./gradlew build
 ```
 
@@ -85,7 +85,29 @@ docker logs -f metrics_collector-quotes-collector
 
 Collector должен публиковать котировки в канал `quotes.ticks`.
 
-## 2. Поднять Auth Service
+## 2. Поднять Инфраструктуру Auth Service
+
+Перед запуском `auth-service` нужно поднять его Postgres. Зайди в проект `invest-app-auth-service` и запусти только `postgres`, чтобы не конфликтовать с Valkey из `metrics_collector`:
+
+```bash
+cd /Users/timuralmetov/IdeaProjects/invest-app-auth-service
+docker compose -f docker-compose.infra.yml up -d postgres
+docker compose -f docker-compose.infra.yml ps
+```
+
+Проверить, что Postgres принимает подключения:
+
+```bash
+docker exec postgres_infra pg_isready -U auth-user -d auth-db
+```
+
+Ожидаемо:
+
+```text
+accepting connections
+```
+
+## 3. Поднять Auth Service И Profile
 
 Запусти в отдельном терминале:
 
@@ -114,7 +136,9 @@ curl -i http://127.0.0.1:8081/
 Auth service is running
 ```
 
-## 3. Получить Access Token
+Profile в текущем `auth-service` - это ручка `/me`. После получения токена ниже ее нужно проверить, чтобы убедиться, что авторизация и profile работают.
+
+## 4. Получить Access Token
 
 Если пользователь уже существует, используй `login`:
 
@@ -154,12 +178,12 @@ curl -s http://127.0.0.1:8081/me \
 }
 ```
 
-## 4. Поднять Quotes Service
+## 5. Поднять Quotes Service
 
 Запусти в отдельном терминале:
 
 ```bash
-cd /Users/timuralmetov/IdeaProjects/quotes_service
+cd /Users/timuralmetov/IdeaProjects/invest-app-quotes-service
 
 JWT_SECRET=dev-secret \
 JWT_ISSUER=invest-app \
@@ -194,7 +218,7 @@ Accepted quote instrumentId=1002
 
 Это значит, что `quotes_service` подключился к Valkey и получает котировки.
 
-## 5. Проверить JWT-Связку В Quotes Service
+## 6. Проверить JWT-Связку В Quotes Service
 
 ```bash
 curl -s http://127.0.0.1:8082/me \
@@ -218,7 +242,7 @@ curl -i http://127.0.0.1:8082/me
 
 Ожидаемо: `401 Unauthorized`.
 
-## 6. Проверить Текущие Котировки
+## 7. Проверить Текущие Котировки
 
 Возьми любой `instrumentId` из логов `quotes_service`, например `1002`:
 
@@ -257,7 +281,7 @@ curl -s "http://127.0.0.1:8082/quotes/current?instrumentIds=1369" \
 ]
 ```
 
-## 7. Проверить Market Price
+## 8. Проверить Market Price
 
 Цена для покупки:
 
@@ -302,7 +326,7 @@ curl -i "http://127.0.0.1:8082/quotes/market-price?instrumentId=999999&side=BUY"
 
 Ожидаемо: `404` и `PRICE_UNAVAILABLE`.
 
-## 8. Проверить Candles
+## 9. Проверить Candles
 
 Сначала проверь, что в ClickHouse есть сырые тики:
 
@@ -338,7 +362,7 @@ curl -i "http://127.0.0.1:8082/candles?instrumentId=1002&period=10s" \
 
 Ожидаемо: `400 Bad Request`.
 
-## 9. Проверить WebSocket В Postman
+## 10. Проверить WebSocket В Postman
 
 Создай WebSocket-request и подключись по адресу:
 
